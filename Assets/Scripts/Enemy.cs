@@ -47,6 +47,9 @@ public class Enemy : MonoBehaviour
     Vector2 halfSize;
 
     float health;
+
+    /// <summary>스포너가 꺼내기 직전에 넣는 난이도 체력 배율. 켜질 때(OnEnable) 적용된다.</summary>
+    public float HealthMultiplier { get; set; } = 1f;
     float flashLeft;
     float knockbackLeft;
     float frozenLeft;
@@ -72,7 +75,7 @@ public class Enemy : MonoBehaviour
     // 풀에서 다시 꺼낼 때를 위해 Awake가 아니라 여기서 초기화한다.
     void OnEnable()
     {
-        health = maxHealth;
+        health = maxHealth * HealthMultiplier;
         flashLeft = 0f;
         knockbackLeft = 0f;
         sprite.sharedMaterial = normalMaterial;

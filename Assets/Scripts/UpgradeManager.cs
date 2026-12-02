@@ -38,7 +38,8 @@ public class UpgradeManager : MonoBehaviour
         }
 
         GameManager.Instance.SetLevelUpOpen(true);
-        ui.Show(candidates[0], skills.GetLevel(candidates[0]), candidates[1], skills.GetLevel(candidates[1]), OnChosen);
+        // 레벨업이 여러 번 쌓였으면 앞에서부터 하나씩 고른다
+        ui.Show(experience.Level - pendingChoices + 1, candidates[0], skills.GetLevel(candidates[0]), candidates[1], skills.GetLevel(candidates[1]), OnChosen);
     }
 
     void OnChosen(AbilityData ability)
@@ -47,6 +48,11 @@ public class UpgradeManager : MonoBehaviour
         pendingChoices--;
 
         if (pendingChoices > 0) ShowChoice();
-        else GameManager.Instance.SetLevelUpOpen(false);
+        else
+        {
+            // 마지막 선택까지 끝나면 더 이상 쓸모없는 젬을 치운다.
+            if (experience.IsMaxLevel) experience.ClearGems();
+            GameManager.Instance.SetLevelUpOpen(false);
+        }
     }
 }

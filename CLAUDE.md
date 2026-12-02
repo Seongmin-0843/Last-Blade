@@ -94,8 +94,10 @@
 | | 체력 | 이동 속도 | 접촉 피해 | 경험치 | 스폰 간격 | 등장 시간 |
 |---|---|---|---|---|---|---|
 | A | 10 | 1.5 | 5 | 1 | 0.5초 | 0:00~ |
-| B | 30 | 2.0 | 8 | 1 | 0.7초 | 1:00~ |
-| C | 80 | 2.5 | 12 | 1 | 1.0초 | 3:00~ |
+| B | 20 | 2.0 | 8 | 1 | 0.7초 | 1:00~ |
+| C | 40 | 2.5 | 12 | 1 | 1.0초 | 3:00~ |
+
+⚠️ B·C 체력은 기획서의 30·80을 대체함 (2026-12-02, 난이도 완화). 체력 배율을 곱하면 첫 등장 때 B 24(1:00, ×1.2), C 60(3:00, ×1.5).
 
 **스폰 규칙**
 - 맵 안쪽 가장자리에 고정 스폰 포인트 8개(모서리 4 + 각 변 중앙 4). 씬 오브젝트 목록으로 관리해
@@ -124,7 +126,7 @@
 - 레벨업 시 `timeScale = 0`, 무작위 **2장 중 1장** 선택. 두 장은 서로 다름.
 - 이미 가진 스킬이 뜨면 새로 얻는 대신 **그 스킬을 강화**.
 - 3단계까지 올린 항목은 선택지 풀에서 **제외**.
-- 레벨 10 이후 젬은 계속 흡수되지만 레벨업 없음. 경험치 바에 `MAX` 표시.
+- 레벨 10에서 마지막 선택을 마치면 바닥의 젬이 전부 사라지고, 이후 적은 젬을 떨구지 않는다. 경험치 바에 `MAX` 표시. (2026-12-02 변경)
 - **항목 8개 × 3단계 = 24단계인데 선택은 10번뿐 → 무엇을 고르느냐가 빌드 차이.** (의도된 설계)
 
 ### 스킬 4종 (획득이 1단계, 최대 3단계)
@@ -221,8 +223,9 @@
 | M5 | 적 B·C 추가, 시간대별 등장 구간과 난이도 곡선 | 10분 이상 플레이가 의미 있게 어렵다 |
 | M6 | UI/HUD 정리, 최고 기록 저장, 사운드·이펙트, 밸런스 조정 | 처음 보는 사람이 설명 없이 한 판 할 수 있다 |
 
-**현재 진행도: M1 완료 (2026-10-28). M2 완료 (2026-11-01). M3 구현 완료 (2026-11-01). M4 구현 완료, 사용자 플레이테스트 대기 (2026-11-02). M5 중 적 B·C 추가 완료 (2026-11-20), 페이즈별 체력 배율(난이도 SO)은 남음.**
-**2026-11-25: 모바일(트윈스틱) 전환 + PC 조작 병행, 세로 안내, 임시 시작 화면, 웹(itch.io) 빌드 설정. 실기기 플레이테스트 진행 중.**
+**현재 진행도: M1 완료 (2026-10-28). M2 완료 (2026-11-01). M3 구현 완료 (2026-11-01). M4 구현 완료, 사용자 플레이테스트 대기 (2026-11-02). M5 구현 완료 (적 B·C 2026-11-20, 난이도 곡선 2026-12-02), 10분 플레이테스트 대기.**
+**2026-11-25: 모바일(트윈스틱) 전환 + PC 조작 병행, 세로 안내, 웹(itch.io) 빌드 설정. 실기기 플레이테스트 진행 중.**
+**M6 진행 중: UI 교체(HUD·레벨업·일시정지·게임 오버·타이틀) + 최고 기록 저장 (2026-12-02). 남은 것: 사운드·밸런스, 능력 아이콘(에셋 없음).**
 
 ### M1에서 만든 것
 
@@ -261,9 +264,10 @@ Input System의 **OnScreenStick / OnScreenButton**이 가상 게임패드에 값
 | `Canvas/RightStick/Knob` (오른쪽 아래) | `<Gamepad>/rightStick` | `Player/Look` → `SwordAttack` |
 | `Canvas/DashButton` (오른쪽 스틱 왼쪽) | `<Gamepad>/buttonEast` | `Player/Dash` (획득 전엔 꺼져 있고 `DashSkill.Upgrade`가 켬) |
 
-- 스틱은 바탕 원(장식, 지름 420) + `Knob`(실제 터치 영역, 지름 220) 구조, 이동 범위 140, 화면 가장자리에서 300. 대쉬 버튼 지름 220. (2026-11-25 폰에서 작다고 해서 키움) 그림은 Unity 기본 `Knob` 스프라이트를 반투명으로 쓴다(전용 아트 없음).
+- 스틱은 바탕 원(`stick_base`, 192) + `Knob`(`stick_knob`, 84) 구조, 이동 범위 64. 대쉬 버튼은 `dash_ring` 112 + 쿨타임 원 `DashDisc`(Radial 360). 전체에 CanvasGroup Alpha 0.38. (수치는 1280×720 기준, 2026-12-02 UI 교체)
+  그림이 작아진 만큼 **터치 영역은 Image의 Raycast Padding(음수)으로 넓혔다**: 손잡이 −40(실제 164), 대쉬 −20(실제 152). 2026-11-25에 폰에서 작다고 해서 키웠던 크기와 비슷하게 맞춘 것.
 - 조작 UI는 Canvas에서 `LevelUpPanel`보다 앞에 둬서 레벨업 창이 덮고 터치도 막는다.
-- Canvas Scaler는 **Match = Height(1)**. 가로 폰은 세로 1080 기준으로 맞추고 넓은 만큼 좌우로 늘어난다.
+- Canvas Scaler는 **1280×720, Match = Height(1), Reference PPU 64**(PPU 16 스프라이트 = 정확히 4배). 가로 폰은 세로 720 기준으로 맞추고 넓은 만큼 좌우로 늘어난다.
 - **조작 모드는 `GameManager.TouchControls`(= `Application.isMobilePlatform`)로 갈린다.**
   - 에디터 **Game 뷰** → PC 조작. 화면 스틱(`Canvas/TouchControls`)은 꺼진다.
   - 에디터 **Simulator 뷰**(Game 탭 왼쪽 위 드롭다운에서 Simulator) → 터치 조작. 마우스가 터치로 들어가서 스틱을 하나씩 끌 수 있다.
@@ -288,7 +292,6 @@ Input System의 **OnScreenStick / OnScreenButton**이 가상 게임패드에 값
 - `EnemySpawner.cs` — 스폰 포인트 8개(`EnemySpawner` 자식 오브젝트)에서 화면 밖 포인트만 골라 스폰. 최대 300마리(전 종류 합계).
 - `PlayerHealth.cs` — 체력, 무적, 깜빡임, 사망.
 - `GameManager.cs` — 게임 오버, 생존 시간, 처치 수, 히트스톱. **`Time.timeScale`은 여기서만 바꾼다.** M4의 일시정지·레벨업도 여기에 추가할 것.
-- 체력·시간·처치 수와 게임 오버 표시는 `GameManager.OnGUI`의 임시 화면이고, M6에서 UI로 교체한다. Active Input Handling이 Input System 전용이라 OnGUI 버튼은 클릭을 못 받으므로, 다시 하기는 화면 아무 곳 탭이다.
 - 적은 플레이어 중심 0.6 units에서 멈추고, 0.7 units 안이면 접촉 피해를 준다.
 - 플레이테스트 후 `moveSpeed`, `smoothTime` 조정
 
@@ -299,17 +302,40 @@ Input System의 **OnScreenStick / OnScreenButton**이 가상 게임패드에 값
 - `DashSkill` / `SwordWaveSkill`(`SwordWave` 프리팹, slash_effect_anim_f0) / `SpinSlashSkill`(씬의 `SpinSlash` 오브젝트) — Player에 **꺼진 채로** 붙어 있고 획득하면 켜진다. 검기·회전 베기는 `SwordAttack.Swung` 이벤트를 켜진 뒤부터 세므로 "획득한 순간부터 카운트"가 저절로 맞는다.
 - `FrostSkill`(냉기 속성 부여, 2026-11-17) — `SwordAttack.Hit`을 듣고 확률로 `Enemy.Freeze`. 검기·회전 베기 타격에는 적용 안 됨. 휘두르는 동안(`SwordAttack.IsSwinging`) 잔상 칼날 위에서 결정을 흩날린다(수치는 `FrostSkill`). 결정 파티클은 `CombatEffects`가 Awake에서 코드로 만드는 ParticleSystem 하나에 `Emit`(머티리얼 `Assets/Materials/FrostShard` = URP Particles/Unlit, 텍스처 없는 사각형을 45° 돌린 마름모. Sprite-Lit-Default는 파티클에서 보라색으로 나옴). 수치는 `CombatEffects`의 빙결 파티클 필드에서 조정.
 - `DashCooldownBar.cs` — Player 자식. 대쉬 쿨타임 동안 발밑 바가 차오르고, 다 차면 한 번 반짝이고 사라진다. 그림 파일 없이 흰색 텍스처로 만든 단색 막대이고, 크기·색은 자식 `Background`·`Fill`의 Transform과 SpriteRenderer에서 바꾼다.
-- 레벨업 UI는 `Canvas` > `LevelUpPanel`. 카드는 `menu_button`을 Sliced로 늘린 Button이고, 누르면 `menu_button_press`로 바뀐다. 이를 위해 두 스프라이트에 9-slice 테두리를 넣고 press의 슬라이스를 96×32로 맞췄다. Canvas Scaler의 Reference PPU 96은 스프라이트 1픽셀 = 화면 6픽셀(게임 화면과 같은 배율)이 되게 맞춘 값이다.
+- 레벨업 UI는 `Canvas` > `LevelUpPanel`. 카드는 `menu_button`을 Sliced로 늘린 Button이고, 누르면 `menu_button_press`로 바뀐다. 이를 위해 두 스프라이트에 9-slice 테두리를 넣고 press의 슬라이스를 96×32로 맞췄다(UI 적용 문서는 L4R4T4B4라고 했지만 그림 아래 그림자 두께에 맞춘 기존 값을 유지).
 - EventSystem의 Send Navigation Events는 **꺼져 있다.** 켜면 레벨업 중 게임패드 버튼(대쉬 버튼이 쓰는 buttonEast 등)으로 카드가 눌릴 수 있다.
-- **임시 시작 화면** (2026-11-25): `Canvas/StartPanel`의 "게임 시작" 버튼을 눌러야 시작한다. 그전에는 `timeScale` 0이고 `InputBlocked`. 다시 하기(씬 리로드)에도 다시 뜬다. M6 타이틀 씬이 생기면 지울 것.
 - `GameManager.InputBlocked` — 게임 오버·레벨업 중 플레이어 입력 차단. 히트스톱 중에는 막지 않는다. 접촉 피해와 젬 흡수는 `deltaTime`이 0이면(멈춤) 동작하지 않는다.
 - ⚠️ 레벨업 카드에 **아이콘이 없다.** 전용 아이콘이 없고 임시 그림을 쓰지 않기로 해서(사용자 결정) 비워뒀다. 하단 보유 아이콘도 마찬가지.
 
-### M5에서 만든 것 (진행 중)
+### M5에서 만든 것
 - 적 B(`Assets/Prefabs/Enemy_B`, 고블린)·C(`Enemy_C`, 플라잉 크리처) — `Enemy_A`를 복제해 스탯·스프라이트·애니메이터만 바꿨다. 애니메이션 `goblin_run`·`fly`(10fps), 컨트롤러 `Goblin`·`FlyingCreature`.
   고블린 run·fly 스프라이트도 슬라이스를 16×16 전체로 통일했다(슬라임과 같은 이유).
 - `EnemySpawner.enemyTypes` — 종류별 프리팹·스폰 간격·등장 시간(`GameManager.SurvivalTime` 기준). 등장하면 계속 나온다. 종류마다 풀이 따로이고, 각각 300개씩 미리 만든다.
-- **남은 것:** 페이즈별 체력 배율(난이도 곡선 SO).
+- `DifficultyCurve`(SO, `Assets/Data/DifficultyCurve.asset`) — 페이즈별 적 체력 배율. `EnemySpawner.difficulty`가 참조하고, 스폰 순간의 생존 시간으로 배율을 정해 `Enemy.HealthMultiplier`에 넣는다(이미 나와 있는 적은 그대로).
+  6:00부터 **지난 분마다** 페이즈 배율에 +15%씩 곱한다: 6:00 ×2.0, 7:00 ×2.3, 8:00 ×2.6 … (단리, 1분 단위 계단).
+  등장 시간은 여기가 아니라 `EnemySpawner.enemyTypes`의 `startTime`에 있다.
+
+### M6에서 만든 것 (진행 중)
+- **UI 교체 (2026-12-02)** — 시안·규칙은 `Assets/Sprites/ui_custom/UI_적용_방법.md`(시안 좌표 1280×720). 새 그림은 `Assets/Sprites/ui_custom/`.
+  - **UI는 손으로 만들지 않고 `Assets/Scripts/Editor/UIBuilder.cs`(메뉴 `Last Blade > Build UI`)가 만든다.** 임포트 설정, Canvas Scaler, 패널 생성, `UIManager`·`LevelUpUI`·`GameManager` 배선, **`TitleScene` 통째로 생성**, Build Settings(TitleScene → GameScene)까지 하고 두 씬을 저장한다.
+    다시 실행하면 패널을 지우고 새로 만든다(`TouchControls`는 OnScreenStick 설정을 살리려고 그림·위치만 고친다). **위치·크기·색을 바꾸려면 빌더를 고치고 다시 돌릴 것**(씬에서 직접 고친 건 다음 빌드 때 사라진다).
+  - GameScene Canvas 자식 순서(뒤가 위): `HudPanel` → `TouchControls` → `LevelUpPanel` → `PausePanel` → `GameOverPanel` → `PortraitNotice`.
+  - `UIManager.cs` — HUD(체력 4칸·경험치 바·레벨·시간·처치 수·능력 칸 8개·대쉬 쿨타임 원·"신기록!"), 일시정지·게임 오버 패널. `GameManager` 상태를 매 프레임 읽어서 패널을 켜고 끈다. 글자는 값이 바뀔 때만 다시 만든다.
+    팝업(레벨업·일시정지·게임 오버)이 뜨면 HUD를 숨긴다(반투명 바탕 너머로 겹쳐 보여서).
+  - **타이틀은 `Assets/Scenes/TitleScene.unity`** (빌더가 생성, 기획서대로 씬 2개). 카메라(Pixel Perfect 같은 설정)·Global Light 2D·`Floor_Random` 바닥·Canvas·EventSystem + `TitleUI.cs`.
+    위쪽에 벽 두 줄·횃불(`UIFrameAnim`). START → GameScene, 게임의 "타이틀로" → TitleScene(씬 이름은 `TitleUI.gameScene`·`GameManager.titleScene`). 다시 하기는 GameScene을 다시 불러온다. GameScene을 직접 플레이하면 타이틀 없이 바로 시작한다.
+    타이틀은 `targetFrameRate`를 안 올려서 모바일에선 30fps로 돈다(정적인 화면이라 일부러 둠).
+  - RECORD 버튼 → `RecordPanel`(최고 기록 3줄 + 닫기). 기획서의 "종료" 버튼은 시안대로 RECORD로 대체(모바일·웹에는 종료가 없다).
+  - 일시정지: HUD 오른쪽 위 `pause_button`, PC는 Esc. 앱이 백그라운드로 가면(`OnApplicationPause`) 자동 일시정지.
+  - 게임 오버: 다시 하기 / 타이틀로 버튼. PC는 R 키로도 다시 시작(안내 문구는 터치 조작에서 숨김). 예전의 "화면 아무 곳 탭"은 버튼과 겹쳐서 없앴다.
+  - 레벨업 패널 바탕은 **투명**(2026-12-02 사용자 결정, 시안의 어두운 바탕 제거). 투명 Image는 남아 있어 뒤쪽 터치를 막는다.
+  - 레벨업 카드: 이름, 태그(NEW 금색 / 단계 하늘색, `tag_bg`가 글자 길이에 맞춰 늘어남), 설명, 1·2 키 칩(터치 조작에서는 숨김). 부제 "Lv 3 → Lv 4"는 `UpgradeManager`가 넘긴다. 카드 hover 들썩임은 안 했다(모바일에 hover 없음).
+    패널은 아래에서 올라오고(감속) 고르면 내려간다(가속), `LevelUpUI.slideDuration` 0.35초, unscaled time. 움직이는 동안은 CanvasGroup.interactable을 꺼서 탭·1/2 키가 안 먹는다. **선택 반영과 게임 재개는 다 내려간 뒤**(그때 `UpgradeManager`에 콜백). 레벨업이 쌓였으면 내려갔다 다시 올라온다.
+  - `UIBlink` — NEW RECORD 깜빡임, START 양옆 화살표. 멈춘 화면에서도 돌게 unscaled time.
+  - `GameManager.OnGUI`(임시 HUD)와 `StartPanel`(임시 시작 화면)은 지웠다.
+  - 글꼴은 NanumGothic 하나라 Bold는 합성 굵기다. 기사·슬라임 등 타이틀 장식 캐릭터는 안 넣었다(시안에서 선택 사항).
+- **최고 기록 (`SaveManager`, 2026-12-02)** — 정적 클래스, `PlayerPrefs` 키 `BestTime`(float, 초)·`BestKills`·`BestLevel`. `GameManager.GameOver`에서 한 번 제출하고, 하나라도 갱신하면 `IsNewRecord`.
+  ⚠️ 에디터의 PlayerPrefs는 `회사명/제품명`(지금 `DefaultCompany/2D_GameDesign`) 레지스트리에 저장된다. 번들 ID·회사명을 바꾸면 기록이 따로 잡힌다.
 
 ## 보유 에셋 매핑
 

@@ -26,6 +26,8 @@ public class EnemySpawner : MonoBehaviour
     [Tooltip("카메라 화면에서 이만큼 바깥까지도 '화면 안'으로 친다(units). 적이 화면 가장자리에서 튀어나오지 않게.")]
     [SerializeField] float screenMargin = 1f;
     [SerializeField] Transform[] spawnPoints;
+    [Tooltip("생존 시간별 적 체력 배율.")]
+    [SerializeField] DifficultyCurve difficulty;
 
     [Header("참조")]
     [SerializeField] PlayerHealth player;
@@ -103,6 +105,7 @@ public class EnemySpawner : MonoBehaviour
         Enemy enemy = type.pool.Get();
         activeCount++;
         enemy.transform.position = candidates[Random.Range(0, candidates.Count)].position;
+        enemy.HealthMultiplier = difficulty.HealthMultiplier(GameManager.Instance.SurvivalTime);
         enemy.gameObject.SetActive(true);
     }
 

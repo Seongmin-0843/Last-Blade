@@ -192,7 +192,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9fe210bfc0e4ffa58442704c363e8ac6, type: 3}
   m_Name:
   m_EditorClassIdentifier:
-  maxHealth: 30
+  maxHealth: 20
   moveSpeed: 2
   contactDamage: 8
   contactDistance: 0.7

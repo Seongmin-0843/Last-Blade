@@ -41,7 +41,18 @@ public class ExperienceManager : MonoBehaviour
 
     public void DropGem(Vector2 position, int value)
     {
+        if (IsMaxLevel) return; // MAX 이후로는 젬을 떨구지 않는다
         if (gems.CountInactive > 0) gems.Get().Drop(position, value);
+    }
+
+    /// <summary>바닥의 젬을 전부 풀로 돌려보낸다. 젬은 전부 이 오브젝트의 자식이다.</summary>
+    public void ClearGems()
+    {
+        foreach (ExpGem gem in GetComponentsInChildren<ExpGem>())
+        {
+            gem.gameObject.SetActive(false);
+            gems.Release(gem);
+        }
     }
 
     public void Collect(ExpGem gem, int value)

@@ -15,7 +15,7 @@ MonoBehaviour:
   type: 0
   displayName: "대쉬"
   descriptions:
-  - "Space로 3 units 돌진 (쿨타임 8초)"
+  - "3 units 돌진 (쿨타임 8초)"
   - "쿨타임 8초 → 6초"
   - "쿨타임 6초 → 4초"
   values:
