@@ -43,9 +43,12 @@ public class PlayerHealth : MonoBehaviour
         if (Health > 0f)
         {
             invincibleLeft = invincibleDuration;
+            Sound.PlayerHit();
             return;
         }
 
+        Sound.Death();
+        Sound.FadeOutBgm();
         sprite.enabled = true;
         GameManager.Instance.GameOver();
     }

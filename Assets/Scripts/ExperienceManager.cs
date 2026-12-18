@@ -58,6 +58,7 @@ public class ExperienceManager : MonoBehaviour
     public void Collect(ExpGem gem, int value)
     {
         gems.Release(gem);
+        Sound.ExpPickUp();
 
         if (IsMaxLevel) return;
 

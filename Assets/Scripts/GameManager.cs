@@ -92,9 +92,12 @@ public class GameManager : MonoBehaviour
         RefreshTimeScale();
     }
 
-    public void Restart() => SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+    public void Restart() => SceneFader.Load(SceneManager.GetActiveScene().name);
 
-    public void GoToTitle() => SceneManager.LoadScene(titleScene);
+    public void GoToTitle() => SceneFader.Load(titleScene);
+
+    // 일시정지·게임 오버(timeScale 0)에서 타이틀로 나가도 타이틀 애니메이션이 멈춰 있지 않게 되돌린다.
+    void OnDestroy() => Time.timeScale = 1f;
 
     public void AddKill() => Kills++;
 

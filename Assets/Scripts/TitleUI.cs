@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 /// <summary>
@@ -21,7 +20,7 @@ public class TitleUI : MonoBehaviour
 
     void Awake()
     {
-        startButton.onClick.AddListener(() => SceneManager.LoadScene(gameScene));
+        startButton.onClick.AddListener(() => SceneFader.Load(gameScene));
         recordButton.onClick.AddListener(() => recordPanel.SetActive(true));
         recordCloseButton.onClick.AddListener(() => recordPanel.SetActive(false));
 

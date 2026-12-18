@@ -1,7 +1,9 @@
 using System.Linq;
 using UnityEditor;
+using UnityEditor.Events;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Events;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.OnScreen;
 using UnityEngine.InputSystem.UI;
@@ -32,7 +34,7 @@ public static class UIBuilder
     static readonly Color Red = Hex("AC3232");
     static readonly Color Ink = Hex("10171D");
 
-    static readonly string[] Rebuilt = { "HudPanel", "LevelUpPanel", "StartPanel", "PausePanel", "GameOverPanel", "TitlePanel", "RecordPanel", "PortraitNotice" };
+    static readonly string[] Rebuilt = { "HudPanel", "LevelUpPanel", "StartPanel", "PausePanel", "GameOverPanel", "TitlePanel", "RecordPanel", "SettingsPanel", "PortraitNotice" };
 
     static Font font;
 
@@ -84,12 +86,13 @@ public static class UIBuilder
         Transform hud = BuildHud(root, uiSo);
         Transform touch = RestyleTouchControls(root, uiSo);
         Transform levelUp = BuildLevelUp(root);
-        Transform pause = BuildPause(root, uiSo);
+        Transform settings = BuildSettings(root);
+        Transform pause = BuildPause(root, uiSo, settings.gameObject);
         Transform over = BuildGameOver(root, uiSo);
         Transform portrait = BuildPortrait(root);
 
         // 뒤에 있을수록 위에 그려진다
-        Transform[] order = { hud, touch, levelUp, pause, over, portrait };
+        Transform[] order = { hud, touch, levelUp, pause, settings, over, portrait };
         for (int i = 0; i < order.Length; i++) order[i].SetSiblingIndex(i);
 
         Set(uiSo, "player", Find<PlayerHealth>());
@@ -102,6 +105,8 @@ public static class UIBuilder
         Set(uiSo, "pipOn", Sprite(Custom + "pip_on.png"));
         Set(uiSo, "pipOff", Sprite(Custom + "pip_off.png"));
         uiSo.ApplyModifiedPropertiesWithoutUndo();
+
+        BuildAudio("Game");
 
         var gm = new SerializedObject(Find<GameManager>());
         Set(gm, "portraitNotice", portrait.gameObject);
@@ -138,6 +143,7 @@ public static class UIBuilder
         ppc.refResolutionY = 180;
         ppc.gridSnapping = PixelPerfectCamera.GridSnapping.None;
         ppc.cropFrame = PixelPerfectCamera.CropFrame.None;
+        camGo.AddComponent<AudioListener>();
 
         var light = new GameObject("Global Light 2D").AddComponent<Light2D>();
         light.lightType = Light2D.LightType.Global;
@@ -153,6 +159,9 @@ public static class UIBuilder
             for (int y = -9; y < 9; y++)
                 tilemap.SetTile(new Vector3Int(x, y, 0), floorTile);
 
+        BuildTitleMonsters();
+        BuildAudio("Title");
+
         var events = new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
         events.GetComponent<EventSystem>().sendNavigationEvents = false; // 게임 씬과 같게
 
@@ -163,9 +172,90 @@ public static class UIBuilder
         Transform root = canvasGo.transform;
 
         var titleUi = new SerializedObject(canvasGo.AddComponent<TitleUI>());
-        BuildTitle(root, titleUi);
+        Transform title = BuildTitle(root, titleUi);
         BuildRecord(root, titleUi);
+        GameObject settings = BuildSettings(root).gameObject;
+        OpenOnClick(MenuButton(title, "SettingsButton", "SETTINGS", 496, 554), settings);
         Set(titleUi, "portraitNotice", BuildPortrait(root).gameObject);
+    }
+
+    /// <summary>
+    /// 타이틀 바닥 위 장식 몬스터. 로고(위)·버튼(가운데 x ±2.25)을 피해 아래쪽과 양옆에 둔다.
+    /// 그림+애니메이터만 붙인다(Enemy 스크립트 없음 → 움직이지 않음). 가운데를 보게 X flip.
+    /// </summary>
+    static void BuildTitleMonsters()
+    {
+        var types = new (string name, string sprite, string controller, Vector2[] at)[]
+        {
+            ("Slime", "Assets/Sprites/enemies/slime/slime_run_anim_f0.png", "Slime",
+                new[] { new Vector2(-7.5f, -1.5f), new Vector2(5.5f, -3.8f), new Vector2(-3.8f, -4.2f) }),
+            ("Goblin", "Assets/Sprites/enemies/goblin/goblin_run_anim_f0.png", "Goblin",
+                new[] { new Vector2(-6f, -3.5f), new Vector2(7.5f, -1.2f), new Vector2(3.6f, -2.2f) }),
+            ("FlyingCreature", "Assets/Sprites/enemies/flying creature/fly_anim_f0.png", "FlyingCreature",
+                new[] { new Vector2(-9f, 0.2f), new Vector2(8.8f, -3f), new Vector2(-4f, -1f) }),
+        };
+
+        var parent = new GameObject("Monsters").transform;
+        foreach (var t in types)
+        {
+            var controller = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>($"Assets/Animations/{t.controller}.controller");
+            Sprite sprite = Sprite(t.sprite);
+            for (int i = 0; i < t.at.Length; i++)
+            {
+                var go = new GameObject($"{t.name}{i + 1}");
+                go.transform.SetParent(parent, false);
+                go.transform.position = t.at[i];
+                var sr = go.AddComponent<SpriteRenderer>();
+                sr.sprite = sprite;
+                sr.flipX = t.at[i].x > 0;
+                go.AddComponent<Animator>().runtimeAnimatorController = controller;
+                go.AddComponent<RandomAnimOffset>();
+            }
+        }
+    }
+
+    // ───────────────────────── 소리·페이드 ─────────────────────────
+
+    const string Sounds = "Assets/Sounds/";
+
+    static AudioClip Clip(string name)
+    {
+        var clip = AssetDatabase.LoadAssetAtPath<AudioClip>(Sounds + name + ".mp3");
+        if (clip == null) Debug.LogError($"[UIBuilder] 소리가 없어요: {Sounds}{name}.mp3");
+        return clip;
+    }
+
+    /// <summary>지금 씬에 SceneFader와 Sound(BGM + 효과음)를 만든다. 있던 것은 지우고 새로 만든다.</summary>
+    static void BuildAudio(string bgmName)
+    {
+        foreach (string name in new[] { "Sound", "SceneFader" })
+        {
+            GameObject old = GameObject.Find(name);
+            if (old != null) Object.DestroyImmediate(old);
+        }
+
+        new GameObject("SceneFader", typeof(RectTransform), typeof(SceneFader));
+
+        var go = new GameObject("Sound");
+        var bgm = go.AddComponent<AudioSource>();
+        bgm.clip = Clip(bgmName);
+        bgm.loop = true;
+        bgm.playOnAwake = true;
+        bgm.volume = 0.5f;
+        var sfx = go.AddComponent<AudioSource>();
+        sfx.playOnAwake = false;
+
+        var so = new SerializedObject(go.AddComponent<Sound>());
+        Set(so, "bgm", bgm);
+        Set(so, "sfx", sfx);
+        SetArray(so, "attack", new Object[] { Clip("Attack_1"), Clip("Attack_2"), Clip("Attack_3") });
+        Set(so, "click", Clip("Click"));
+        Set(so, "dash", Clip("Dash"));
+        Set(so, "death", Clip("Death"));
+        Set(so, "expPickUp", Clip("ExpPickUp"));
+        Set(so, "playerHit", Clip("PlayerHit"));
+        Set(so, "levelUp", Clip("LevelUp"));
+        so.ApplyModifiedPropertiesWithoutUndo();
     }
 
     // ───────────────────────── 임포트 설정 ─────────────────────────
@@ -193,6 +283,18 @@ public static class UIBuilder
             if (path.EndsWith("xp_bar_bg.png") || path.EndsWith("tag_bg.png"))
                 importer.spriteBorder = new Vector4(1, 1, 1, 1);
 
+            importer.SaveAndReimport();
+        }
+
+        // BGM은 길어서 통째로 풀어 두면 모바일 메모리를 많이 먹는다 → 스트리밍
+        foreach (string name in new[] { "Title", "Game" })
+        {
+            var importer = (AudioImporter)AssetImporter.GetAtPath(Sounds + name + ".mp3");
+            if (importer == null) continue;
+            AudioImporterSampleSettings settings = importer.defaultSampleSettings;
+            if (settings.loadType == AudioClipLoadType.Streaming) continue;
+            settings.loadType = AudioClipLoadType.Streaming;
+            importer.defaultSampleSettings = settings;
             importer.SaveAndReimport();
         }
     }
@@ -424,7 +526,7 @@ public static class UIBuilder
         return panel;
     }
 
-    static Transform BuildPause(Transform root, SerializedObject ui)
+    static Transform BuildPause(Transform root, SerializedObject ui, GameObject settings)
     {
         RectTransform panel = Panel(root, "PausePanel", new Color(0.024f, 0.04f, 0.063f, 0.78f));
         panel.gameObject.SetActive(false);
@@ -433,8 +535,9 @@ public static class UIBuilder
         Text heading = Label(panel, "Heading", "일시정지", 84, White, TextAnchor.UpperCenter, 4);
         Place(heading.rectTransform, 0.5f, 1, 0, 180, W, 110);
 
-        Set(ui, "resumeButton", MenuButton(panel, "ResumeButton", "계속하기", 286, 400));
-        Set(ui, "pauseTitleButton", MenuButton(panel, "TitleButton", "타이틀로", 706, 400));
+        Set(ui, "resumeButton", MenuButton(panel, "ResumeButton", "계속하기", 496, 330));
+        Set(ui, "pauseTitleButton", MenuButton(panel, "TitleButton", "타이틀로", 496, 550));
+        OpenOnClick(MenuButton(panel, "SettingsButton", "설정", 496, 440), settings);
         return panel;
     }
 
@@ -508,7 +611,7 @@ public static class UIBuilder
         Text sub = Label(panel, "Subtitle", "칼 한 자루로 끝까지 살아남아라", 26, Gray, TextAnchor.UpperCenter, 3);
         Place(sub.rectTransform, 0.5f, 1, 0, 300, W, 36);
 
-        Button start = MenuButton(panel, "StartButton", "START", 496, 396);
+        Button start = MenuButton(panel, "StartButton", "START", 496, 350);
         Set(ui, "startButton", start);
         for (int side = -1; side <= 1; side += 2)
         {
@@ -520,10 +623,10 @@ public static class UIBuilder
             so.FindProperty("move").vector2Value = new Vector2(side * 8, 0);
             so.ApplyModifiedPropertiesWithoutUndo();
         }
-        Set(ui, "recordButton", MenuButton(panel, "RecordButton", "RECORD", 496, 516));
+        Set(ui, "recordButton", MenuButton(panel, "RecordButton", "RECORD", 496, 452));
 
         Text best = Label(panel, "BestText", "BEST 00:00 · KILLS 0 · Lv 0", 24, Gray, TextAnchor.UpperCenter, 3);
-        Place(best.rectTransform, 0.5f, 1, 0, 652, W, 34);
+        Place(best.rectTransform, 0.5f, 1, 0, 662, W, 34);
         Set(ui, "bestText", best);
 
         Text credit = Label(panel, "Credit", "Art · o_lobster", 16, DarkGray, TextAnchor.LowerRight, 2);
@@ -548,6 +651,69 @@ public static class UIBuilder
         Set(ui, "recordCloseButton", MenuButton(panel, "CloseButton", "닫기", 496, 540));
         return panel;
     }
+
+    /// <summary>
+    /// 설정 창(두 씬 공통). 줄마다 "이름  ◀ 값 ▶". 안 보이는 줄(모바일·웹의 화면 설정)은 세로 정렬에서 빠진다.
+    /// </summary>
+    static Transform BuildSettings(Transform root)
+    {
+        RectTransform panel = Panel(root, "SettingsPanel", new Color(0.024f, 0.04f, 0.063f, 0.92f));
+        var so = new SerializedObject(panel.gameObject.AddComponent<SettingsUI>());
+
+        Text heading = Label(panel, "Heading", "설정", 72, Gold, TextAnchor.UpperCenter, 4);
+        Place(heading.rectTransform, 0.5f, 1, 0, 90, W, 96);
+
+        RectTransform rows = NewRect(panel, "Rows");
+        Place(rows, 0.5f, 1, 300, 210, 680, 320);
+        var layout = rows.gameObject.AddComponent<VerticalLayoutGroup>();
+        layout.childAlignment = TextAnchor.UpperCenter;
+        layout.spacing = 8;
+        layout.childControlWidth = layout.childControlHeight = false;
+        layout.childForceExpandWidth = layout.childForceExpandHeight = false;
+
+        SettingsRow(rows, so, "screenMode", "화면");
+        SettingsRow(rows, so, "resolution", "해상도");
+        SettingsRow(rows, so, "bgm", "배경음악");
+        SettingsRow(rows, so, "sfx", "효과음");
+
+        Set(so, "closeButton", MenuButton(panel, "CloseButton", "닫기", 496, 560));
+        panel.gameObject.SetActive(false);
+        return panel;
+    }
+
+    static void SettingsRow(Transform parent, SerializedObject so, string field, string name)
+    {
+        RectTransform row = NewRect(parent, name);
+        row.sizeDelta = new Vector2(680, 72);
+
+        Text label = Label(row, "Name", name, 38, White, TextAnchor.MiddleLeft, 3);
+        Place(label.rectTransform, 0, 1, 0, 0, 260, 72);
+        Text value = Label(row, "Value", "", 38, White, TextAnchor.MiddleCenter, 3);
+        Place(value.rectTransform, 0, 1, 360, 0, 240, 72);
+
+        SerializedProperty p = so.FindProperty(field);
+        p.FindPropertyRelative("root").objectReferenceValue = row.gameObject;
+        p.FindPropertyRelative("value").objectReferenceValue = value;
+        p.FindPropertyRelative("prev").objectReferenceValue = ArrowButton(row, "Prev", "◀", 290);
+        p.FindPropertyRelative("next").objectReferenceValue = ArrowButton(row, "Next", "▶", 610);
+        so.ApplyModifiedPropertiesWithoutUndo();
+    }
+
+    /// <summary>글자 하나짜리 버튼. 누르면 회색으로 어두워진다.</summary>
+    static Button ArrowButton(Transform row, string name, string glyph, float x)
+    {
+        Text label = Label(row, name, glyph, 40, Gold, TextAnchor.MiddleCenter, 3);
+        label.raycastTarget = true;
+        Place(label.rectTransform, 0, 1, x, 0, 70, 72);
+        var button = label.gameObject.AddComponent<Button>();
+        button.targetGraphic = label;
+        button.navigation = new Navigation { mode = Navigation.Mode.None };
+        return button;
+    }
+
+    /// <summary>버튼을 누르면 target을 켠다(씬에 저장되는 영구 리스너).</summary>
+    static void OpenOnClick(Button button, GameObject target) =>
+        UnityEventTools.AddBoolPersistentListener(button.onClick, new UnityAction<bool>(target.SetActive), true);
 
     static Transform BuildPortrait(Transform root)
     {

@@ -66,6 +66,7 @@ public class LevelUpUI : MonoBehaviour
 
         group.interactable = false;
         panel.SetActive(true);
+        Sound.LevelUp();
         StartCoroutine(Slide(true, () => group.interactable = true));
     }
 

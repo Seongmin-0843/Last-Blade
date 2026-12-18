@@ -319,7 +319,7 @@ Input System의 **OnScreenStick / OnScreenButton**이 가상 게임패드에 값
 - **UI 교체 (2026-12-02)** — 시안·규칙은 `Assets/Sprites/ui_custom/UI_적용_방법.md`(시안 좌표 1280×720). 새 그림은 `Assets/Sprites/ui_custom/`.
   - **UI는 손으로 만들지 않고 `Assets/Scripts/Editor/UIBuilder.cs`(메뉴 `Last Blade > Build UI`)가 만든다.** 임포트 설정, Canvas Scaler, 패널 생성, `UIManager`·`LevelUpUI`·`GameManager` 배선, **`TitleScene` 통째로 생성**, Build Settings(TitleScene → GameScene)까지 하고 두 씬을 저장한다.
     다시 실행하면 패널을 지우고 새로 만든다(`TouchControls`는 OnScreenStick 설정을 살리려고 그림·위치만 고친다). **위치·크기·색을 바꾸려면 빌더를 고치고 다시 돌릴 것**(씬에서 직접 고친 건 다음 빌드 때 사라진다).
-  - GameScene Canvas 자식 순서(뒤가 위): `HudPanel` → `TouchControls` → `LevelUpPanel` → `PausePanel` → `GameOverPanel` → `PortraitNotice`.
+  - GameScene Canvas 자식 순서(뒤가 위): `HudPanel` → `TouchControls` → `LevelUpPanel` → `PausePanel` → `SettingsPanel` → `GameOverPanel` → `PortraitNotice`.
   - `UIManager.cs` — HUD(체력 4칸·경험치 바·레벨·시간·처치 수·능력 칸 8개·대쉬 쿨타임 원·"신기록!"), 일시정지·게임 오버 패널. `GameManager` 상태를 매 프레임 읽어서 패널을 켜고 끈다. 글자는 값이 바뀔 때만 다시 만든다.
     팝업(레벨업·일시정지·게임 오버)이 뜨면 HUD를 숨긴다(반투명 바탕 너머로 겹쳐 보여서).
   - **타이틀은 `Assets/Scenes/TitleScene.unity`** (빌더가 생성, 기획서대로 씬 2개). 카메라(Pixel Perfect 같은 설정)·Global Light 2D·`Floor_Random` 바닥·Canvas·EventSystem + `TitleUI.cs`.
@@ -334,6 +334,10 @@ Input System의 **OnScreenStick / OnScreenButton**이 가상 게임패드에 값
   - `UIBlink` — NEW RECORD 깜빡임, START 양옆 화살표. 멈춘 화면에서도 돌게 unscaled time.
   - `GameManager.OnGUI`(임시 HUD)와 `StartPanel`(임시 시작 화면)은 지웠다.
   - 글꼴은 NanumGothic 하나라 Bold는 합성 굵기다. 기사·슬라임 등 타이틀 장식 캐릭터는 안 넣었다(시안에서 선택 사항).
+- **사운드·씬 페이드 (2026-12-18)** — `Assets/Sounds/`. `Sound.cs`(씬마다 하나, BGM AudioSource + 효과음 AudioSource, 정적 `Sound.Attack()` 등)·`SceneFader.cs`(씬 시작 시 검은 화면에서 밝아짐, `SceneFader.Load`로 어두워진 뒤 전환, 소리도 같이 줄었다 커짐, unscaled). 둘 다 `UIBuilder`가 두 씬에 만들고 클립을 넣는다. 공격 Attack_1~3 무작위 / 모든 Button 클릭 Click / 대쉬 Dash / 피격 PlayerHit / 사망 Death(피격음 대신) + BGM 페이드 아웃 후 정지(`Sound.deathBgmFade` 1.5초) / 젬 ExpPickUp / 레벨업 팝업이 뜰 때 LevelUp(쌓인 레벨업은 뜰 때마다) / BGM Title·Game(스트리밍 임포트).
+  `GameManager.OnDestroy`가 timeScale을 1로 되돌린다(일시정지에서 타이틀로 나가도 타이틀 애니메이션이 돌게).
+- **설정 창 (2026-12-18)** — `SettingsUI.cs`(두 씬 공통 `SettingsPanel`, 빌더가 만듦). 타이틀은 START·RECORD·SETTINGS 세로 한 줄, 인게임은 일시정지(Esc·일시정지 버튼) 창의 계속하기·설정·타이틀로 세로 한 줄. 여는 건 버튼의 영구 리스너(SetActive), 일시정지가 풀리면 저절로 닫힌다.
+  줄마다 `◀ 값 ▶`: 화면(전체 화면/창 모드, PC·웹만) · 해상도(`Screen.resolutions`, PC 빌드만) · 배경음악 · 효과음(10% 단위, `volumeSteps`). 화면 설정은 Unity가 기억하고 소리는 PlayerPrefs `BgmVolume`·`SfxVolume`(`Sound.BgmVolume`은 bgm AudioSource 원래 Volume 0.5에 곱함).
 - **최고 기록 (`SaveManager`, 2026-12-02)** — 정적 클래스, `PlayerPrefs` 키 `BestTime`(float, 초)·`BestKills`·`BestLevel`. `GameManager.GameOver`에서 한 번 제출하고, 하나라도 갱신하면 `IsNewRecord`.
   ⚠️ 에디터의 PlayerPrefs는 `회사명/제품명`(지금 `DefaultCompany/2D_GameDesign`) 레지스트리에 저장된다. 번들 ID·회사명을 바꾸면 기록이 따로 잡힌다.
 
@@ -353,7 +357,7 @@ Input System의 **OnScreenStick / OnScreenButton**이 가상 게임패드에 값
 경험치 젬 ← `props_itens/potion_yellow`, 검기 ← `slash_effect_anim_f0`, 레벨업 카드 ← `menu_button`, `menu_button_press` (사용자 지정).
 
 **부족한 에셋** — 임시 그림을 만들지 않고 비워둔다(사용자 결정):
-능력 아이콘 7종(스킬 3 + 능력치 4), 대쉬 잔상, 사운드 전부.
+능력 아이콘 7종(스킬 3 + 능력치 4), 대쉬 잔상.
 
 ## 주의 / 미해결
 

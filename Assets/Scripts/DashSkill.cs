@@ -61,5 +61,6 @@ public class DashSkill : MonoBehaviour
         dashLeft = duration;
         nextDashTime = Time.time + cooldown;
         controller.MovementLocked = true;
+        Sound.Dash();
     }
 }

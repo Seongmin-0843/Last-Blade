@@ -158,6 +158,7 @@ public class SwordAttack : MonoBehaviour
         trail.Clear();
         trail.emitting = true;
 
+        Sound.Attack();
         Swung?.Invoke(swingOrigin, aim);
     }
 
